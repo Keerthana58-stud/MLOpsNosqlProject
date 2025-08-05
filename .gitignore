@@ -1,0 +1,12 @@
+# Ignore virtual environment
+MyEnv/
+
+# Python cache files
+__pycache__/
+*.pyc
+
+# Environment variables
+.env
+
+# macOS system file (if applicable)
+.DS_Store
