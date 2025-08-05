@@ -1,0 +1,4 @@
+install olama from ollama.com
+pip install olama
+
+https://ollama.com/library/llama3.1:8b

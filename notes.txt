@@ -1,0 +1,15 @@
+Integrating NoSQL databases into MLOps
+
+Using ML operations using NoSQL Databases Like MongoDB
+
+
+I/p and o/p data
+
+Intermediate results
+
+features store
+
+Model metadata or predictions
+
+step by step : NoSQL Integration in MLOps
+

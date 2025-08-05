@@ -1,0 +1,10 @@
+artifact_location: file:///C:/Users/chenn/OneDrive/Desktop/AI_Fullstack/MLOpsNosqlProject/mlruns/0/models/m-84f64d7aefc04f85966e649dbf4dd6a8/artifacts
+creation_timestamp: 1753424422490
+experiment_id: '0'
+last_updated_timestamp: 1753424432817
+model_id: m-84f64d7aefc04f85966e649dbf4dd6a8
+model_type: null
+name: linear_model
+source_run_id: c0f81449bddd4b618068ead5cf21fea4
+status: 2
+status_message: null

@@ -1,0 +1,260 @@
+MLOps with MongoDB
+
+---
+
+
+Integrating NoSQL databases into MLOps
+
+Using ML operations using NoSQL Databases Like MongoDB
+
+
+I/p and o/p data
+
+Intermediate results
+
+features store
+
+Model metadata or predictions
+
+step by step : NoSQL Integration in MLOps
+
+We will use Mongodb in the step below, but the same pattern applies to other NoSQL systems
+
+
+Step 1: Define the use case
+
+Example Project: Customer Churn Prediction
+
+Input: customer details(age, tenure, services)
+Output: will the customer churn (Yes/No)
+
+
+Data source : Stored in the MongoDB
+
+ML Model: Simple Linear Regression
+
+
+serving: FastAPI
+Monitoring: MLflow
+
+
+
+Step 2: Prepare MongoDB
+Install MongoDb Locally or use MongoDB Atlas
+
+create database: MLOps Database
+
+create collection: customer
+
+
+mlops_nosql_churn_linreg/
+|-- config.py
+|-- data_loader.py
+|-- train_model.py
+|-- predic_api.py
+|-- requirements.txt.py
+|-- model.pkl
+|-- README.md
+
+
+
+install the required moduless
+
+pymongo
+fastapi
+uvicorn
+scikit-learn
+joblib
+pandas
+
+
+
+create a database
+
+mongosh> use mlops_db
+switched to db mlops_db
+mlops_db> createCollection("customers")
+ReferenceError: createCollection is not defined
+mlops_db> db.createCollection("customers")
+{ ok: 1 }
+mlops_db>
+
+
+
+code development in config.py
+
+
+importing the pymongo
+
+giving the our mongobd url to the database
+
+give the database name and collection name
+
+
+
+
+
+from pymongo import MongoClient     # it is used to connect the python code to the Mongodb database
+
+MONGO_URI = "mongodb://localhost:27017/"   # MongoDB URI (Uniform Resource Identifier). providing the localhost url to run the database in the local Machine
+
+ 
+
+
+DB_NAME = "mlops_db"     #  Name of the Database
+COLLECTION_NAME = "customer"   #Name of the Collection
+
+client = MongoClient(MONGO_URI)  # it connects the mongodb server to our code using the uri
+db = client[DB_NAME]		# used to acess the database from the client
+collection = db[COLLECTION_NAME]   # used to access the collection from the database
+
+
+
+utils.py
+
+
+from config import collection
+
+collection.insert_many([
+    {
+        "customer_id" : "C001",
+        "age": 30,
+        "tenure": 3,
+        "services" : ["Internet","Phone"],
+        "monthly_charges": 65.0
+    },
+    {
+        "customer_id" : "C002",
+        "age": 25,
+        "tenure": 2,
+        "services" : ["Internet"],
+        "monthly_charges": 50.0
+ 
+    },
+    {
+        "customer_id" : "C003",
+        "age": 40,
+        "tenure": 4,
+        "services" : ["Internet","Phone","TV"],
+        "monthly_charges": 70.0
+    },
+    {
+        "customer_id" : "C004",
+        "age": 35,
+        "tenure": 3,
+        "services" : ["Internet","Phone"],
+        "monthly_charges": 60.0
+    }
+])
+print("Data inserted successfully")
+
+
+
+here we are insterting the data into the database
+
+
+
+DataLoder.py
+
+
+
+import pandas as pd                    #for data manupuation
+from config import collection         #imported the data connection
+
+def fetch_data():
+    data = list(collection.find())       #fetches all the data from the database  and convert into the list
+    if not data:				#checks whether the data is present or not
+        return pd.DataFrame			#returns empty dataframe
+    df = pd.DataFrame(data)			#converting the dictionary data into pandad dataframe
+    df.drop(columns=['_id'],inplace=True)		#drops the id column from the mongodb which is not needed and the modifies the database
+
+
+ #convert 'services' list to number of services
+    df['num_services'] = df['services'].apply(lambda x: len(x)) #created a new column num_services and caluculates the length of the services
+    df.drop(columns=['services'],inplace=True)  droping the services column as we added num_services for a clean pandas dataframe
+    return df atlast it returns the transformed dataframe
+
+
+train_model.py
+
+from sklearn.linear_model import LogisticRegression   # predict a continuous numeric valuefrom sklearn.model_selection import train_test_split  Splits data into training and testing data
+import joblib		# used to store the trained model and reuse it
+import mlflow  # to track and  manage the ml experiments
+import mlflow.sklearn 		#to track and  manage the ml experiments
+
+from data_loader import fetch_data_data			 #used to load the data from the mongodb as the pandas dataframe
+
+
+df = fetch_data()   #gives the clean data from the mongodb
+if df.empty:		#checks  whether the dataframe empty
+    raise Exception("Data is empty")	# if empty it raises the expection
+
+
+# print("Columns:", df.columns.tolist())  # Debug line
+# print(df.head())
+
+X=df.drop(columns=['monthly_charges', 'customer_id'])  # X variable is used to store the input data so that we are dropping the monthly charges and customer if
+y=df["monthly_charges"]  # storing monthly charges as o/p variable
+
+
+
+
+
+X_train,X_test,y_train,y_test = train_test_split(X,y,test_size=0.2, random_state=42) # splitting data into training and testing data
+model = LinearRegression() # initialising the Linear Regression to model
+model.fit(X_train,y_train) #training the model to learn relation b/w i/p and o/p data
+
+score=model.score(X_test,y_test) computes R^2 score on test set
+R² indicates how well the model explains the variability of the target:
+
+R² = 1: Perfect fit
+
+R² = 0: No explanatory power
+
+
+joblib.dump(model,"model.pkl")  # saved the trained model for reusing
+
+
+with mlflow.start_run(): # Start tracking a new experiment run
+    mlflow.sklearn.log_model(model,"linear_model")   # Save the model to MLflow for later use
+    mlflow.log_metric("r2_score",score)   #Log evaluation metrics (like R²) for performance tracking
+
+print(f"Linear Regression model saved, R2 score: {score:.2f}")
+
+
+
+
+
+Predict_api.py
+
+
+
+from fastapi import FastAPI		#build apis  quickly
+from pydantic import Base Model		# used to load the trained model and used define the structure of the incoming requesrs
+import joblib				# used to load the trained model
+import pandas as pd			#data manupulation
+from config import collection		#retireve the data from the database
+
+app = FastAPI()				#bject defines your web API.
+model = joblib.load("model.pkl")	#loading the trained  model
+
+
+
+class CustomerInput(BaseModel):#Defines a Pydantic model called CustomerInput.This model is used to validate incoming JSON data in a POST reques
+    age: int
+    tenure: int
+    services: list
+
+@app.post("/predict/")		#post Request
+def predict_monthly_charge(data: CustomerInput):
+    input_dict=data.dict()			#Converts the validated Pydantic model into a standard Python dictionary.
+    input_dict["num_services"]=len(input_dict["services"])		#Calculates how many services the customer has. Adds this as a new key num_services in the dictionary.
+    input_dict.pop("services")		#Removes the original services list from the dictionary since the ML model only expects the count (num_services).
+
+    df=pd.DataFrame([input_dict])		#Converts the cleaned dictionary into a Pandas DataFrame with one row. This format is compatible with the trained model's input structure.
+    prediction = model.predict(df)[0]		#Returns the predicted result as a JSON response. Rounds the predicted value to 2 decimal places.
+ record = data.dict()
+    record["predicted_monthly_charge"] = round(float(prediction),2)
+    collection.insert_one(record)
+
+    return {"predicted_monthly_charge": round(float(prediction),2)}
